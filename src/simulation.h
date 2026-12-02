@@ -1,0 +1,43 @@
+#pragma once
+
+#include <array>
+#include <vector>
+
+#include "config.h"
+#include "fers.h"
+#include "material.h"
+#include "optics.h"
+#include "rng.h"
+#include "sipm.h"
+
+struct SimResults {
+  long n_events = 0;
+  long n_captured = 0;
+  long n_transmitted = 0;
+  double depth_bin_mm = 0.05;
+  std::vector<long> depth_hist;
+  std::vector<long> total_phe_hist;
+  std::vector<long> total_adc_hist;
+  std::array<std::vector<long>, 64> pixel_hist;
+  std::array<std::vector<long>, 64> pixel_adc_hist;
+  std::array<std::vector<long>, 64> pixel_tot_hist;
+  std::array<double, 64> pixel_sum{};
+  std::array<double, 64> pixel_adc_sum{};
+  std::array<double, 64> pixel_tot_sum{};
+  std::vector<std::array<double, 9>> events;
+};
+
+class Simulation {
+public:
+  Simulation(const Config& cfg, Rng& rng, const Gs20Material& mat, const SipmArray& sipm,
+             const OpticsMap& map, const FersA5202& fers);
+  SimResults run();
+
+private:
+  Config cfg_;
+  Rng& rng_;
+  Gs20Material mat_;
+  SipmArray sipm_;
+  const OpticsMap& map_;
+  FersA5202 fers_;
+};
