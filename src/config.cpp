@@ -50,6 +50,26 @@ Config parse_args(int argc, char** argv) {
       else throw std::runtime_error("--mode must be neutron or led");
     }
     else if (a == "--led-mu") c.src.led_mean_photons = std::stod(next("--led-mu"));
+    else if (a == "--opt-grid") {
+      int g = std::stoi(next("--opt-grid"));
+      c.opt.grid_x = g;
+      c.opt.grid_y = g;
+      c.opt.grid_z = g;
+    }
+    else if (a == "--photons-per-cell") c.opt.photons_per_cell = std::stoi(next("--photons-per-cell"));
+    else if (a == "--reco-range-mm") c.reco.diff_range_mm = std::stod(next("--reco-range-mm"));
+    else if (a == "--reco-bin-mm") c.reco.diff_bin_mm = std::stod(next("--reco-bin-mm"));
+    else if (a == "--nn-train") c.nn.train = std::stoi(next("--nn-train")) != 0;
+    else if (a == "--nn-weights") c.nn.weights = next("--nn-weights");
+    else if (a == "--nn-data") c.nn.data = next("--nn-data");
+    else if (a == "--nn-fit") {
+      c.nn.fit_hidden = std::stoi(next("--nn-fit"));
+      c.nn.fit_epochs = std::stoi(next("--nn-fit"));
+    }
+    else if (a == "--live") c.live.enabled = true;
+    else if (a == "--live-events") c.live.events = std::stol(next("--live-events"));
+    else if (a == "--live-hz") c.live.hz = std::stod(next("--live-hz"));
+    else if (a == "--live-out") c.live.outdir = next("--live-out");
     else if (a == "--led-pixel") c.src.led_pixel = std::stoi(next("--led-pixel"));
     else if (a == "--selftest") c.run.selftest = true;
     else if (a == "--help" || a == "-h") c.run.help = true;
@@ -91,7 +111,18 @@ void print_usage(std::ostream& os) {
         "  --hole-x X            hole center x in mm (default 0)\n"
         "  --hole-y Y            hole center y in mm (default 0)\n"
         "  --led-mu M            LED mode: mean photons per pulse (default 15.7)\n"
-        "  --led-pixel K         LED mode: illuminated pixel index 0..63 (default 36)\n"
+        "  --led-pixel K         LED mode: illuminated A5202 channel 0..63 (default 36)\n"
+        "  --opt-grid G          optics-map grid GxGxG cells (default 10x10x6)\n"
+        "  --reco-range-mm R     position-reco difference histogram range +/-R mm (default 3)\n"
+        "  --reco-bin-mm B       position-reco difference histogram bin in mm (default 0.1)\n"
+        "  --nn-train 0|1        export NN training data to <out>/nn_train.dat (default 0)\n"
+        "  --nn-weights FILE     MLP weights for NN position reco (default nn_weights.dat)\n"
+        "  --nn-data FILE        training data for --nn-fit (default nn_train.dat)\n"
+        "  --nn-fit H EPOCHS     train the MLP on --nn-data and write --nn-weights, then exit\n"
+        "  --live                live mode: real-time plot frames, 100 neutrons at 2 Hz\n"
+        "  --live-events N       live mode: number of neutrons (default 100)\n"
+        "  --live-hz H           live mode: event rate in Hz (default 2)\n"
+        "  --live-out DIR        live mode: frame output directory (default live)\n"
         "  --selftest            run analytic checks and exit\n"
         "  --help                this message\n";
 }
@@ -130,6 +161,16 @@ void print_config(std::ostream& os, const Config& c) {
                    std::to_string(c.absorber.hole_y_mm) + ") mm"
              : "")
      << "\n"
+     << "reco: CoG of hit pixels, weights = PHA amplitude and ToT, both zeroed below the threshold "
+     << c.fers.threshold_adc << " ADC; diff hist +/-"
+     << c.reco.diff_range_mm << " mm, bin " << c.reco.diff_bin_mm << " mm\n"
+     << "nn: train=" << (c.nn.train ? 1 : 0) << ", weights=" << c.nn.weights
+     << ", data=" << c.nn.data
+     << (c.nn.fit_hidden > 0 ? ", fit=" + std::to_string(c.nn.fit_hidden) + "x" +
+                                  std::to_string(c.nn.fit_epochs) : "")
+     << "\n"
+     << "live: " << (c.live.enabled ? "ON" : "off") << ", events=" << c.live.events
+     << ", hz=" << c.live.hz << ", out=" << c.live.outdir << "\n"
      << "source: mode=" << c.src.mode
      << (c.src.mode == "led" ? " (pulsed LED, mu=" + std::to_string(c.src.led_mean_photons)
         + " ph/pulse, pixel " + std::to_string(c.src.led_pixel) + ")" : " (thermal neutron beam)")
