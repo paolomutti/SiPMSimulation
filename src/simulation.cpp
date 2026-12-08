@@ -1,19 +1,28 @@
 #include "simulation.h"
 
+#include <iostream>
+
 #include "neutron.h"
 #include "scintillation.h"
 
 Simulation::Simulation(const Config& cfg, Rng& rng, const Gs20Material& mat,
                        const SipmArray& sipm, const OpticsMap& map, const FersA5202& fers)
-    : cfg_(cfg), rng_(rng), mat_(mat), sipm_(sipm), map_(map), fers_(fers) {}
+    : cfg_(cfg), rng_(rng), mat_(mat), sipm_(sipm), map_(map), fers_(fers), reco_(cfg) {}
 
-SimResults Simulation::run() {
+SimResults Simulation::run(const std::function<void(long, double, double,
+                                                    const std::array<long, 65>&,
+                                                    const std::array<long, 64>&)>& live_cb) {
   SimResults res;
   res.events.reserve(static_cast<size_t>(cfg_.run.events));
 
   NeutronSource source(cfg_, mat_, rng_);
   Scintillation scint(cfg_);
   const bool led = cfg_.src.mode == "led";
+  if (!led) {
+    reco_.attach_map(&map_);
+    if (reco_.load_nn(cfg_.nn.weights))
+      std::cout << "NN reco loaded from " << cfg_.nn.weights << "\n";
+  }
 
   int depth_bins = static_cast<int>(cfg_.geom.size_z_mm / res.depth_bin_mm) + 1;
   res.depth_hist.assign(depth_bins, 0);
@@ -27,12 +36,16 @@ SimResults Simulation::run() {
 
     if (led) {
       n_ph = rng_.poisson(cfg_.src.led_mean_photons);
-      n_pix[cfg_.src.led_pixel] = n_ph;
+      n_pix[sipm_.pixel_of_channel(cfg_.src.led_pixel)] = n_ph;
       ++res.n_events;
       ++res.n_captured;
     } else {
       NeutronTrack tr = source.next();
       ++res.n_events;
+      if (!tr.through_hole) {
+        ++res.n_absorbed;
+        continue;
+      }
       if (!tr.captured) {
         ++res.n_transmitted;
         continue;
@@ -58,28 +71,63 @@ SimResults Simulation::run() {
     long total = 0;
     long total_adc = 0;
     long tot_max_ev = 0;
+    std::array<double, 64> w_pha{};
+    std::array<double, 64> w_tot{};
+    std::array<double, 64> w_phe{};
+    std::array<long, 64> adc_pix{};
+    std::array<double, 64> w_adc_ch{};
     for (int k = 0; k < 64; ++k) {
       if (n_pix[k] == 0) continue;
+      int ch = sipm_.channel_of(k);
       long phe = sipm_.detect(rng_, n_pix[k]);
+      w_phe[k] = static_cast<double>(phe);
       total += phe;
-      if (static_cast<long>(res.pixel_hist[k].size()) <= phe) {
-        res.pixel_hist[k].resize(static_cast<size_t>(phe) + 1, 0);
+      if (static_cast<long>(res.pixel_hist[ch].size()) <= phe) {
+        res.pixel_hist[ch].resize(static_cast<size_t>(phe) + 1, 0);
       }
-      ++res.pixel_hist[k][phe];
-      res.pixel_sum[k] += phe;
+      ++res.pixel_hist[ch][phe];
+      res.pixel_sum[ch] += phe;
 
       long adc = fers_.apply_zs(fers_.phe_to_adc(rng_, phe));
       total_adc += adc;
-      if (static_cast<long>(res.pixel_adc_hist[k].size()) <= adc) {
-        res.pixel_adc_hist[k].resize(static_cast<size_t>(adc) + 1, 0);
+      if (static_cast<long>(res.pixel_adc_hist[ch].size()) <= adc) {
+        res.pixel_adc_hist[ch].resize(static_cast<size_t>(adc) + 1, 0);
       }
-      ++res.pixel_adc_hist[k][adc];
-      res.pixel_adc_sum[k] += adc;
+      ++res.pixel_adc_hist[ch][adc];
+      res.pixel_adc_sum[ch] += adc;
 
       long tot = fers_.tot_counts(adc);
-      ++res.pixel_tot_hist[k][tot];
-      res.pixel_tot_sum[k] += tot;
+      ++res.pixel_tot_hist[ch][tot];
+      res.pixel_tot_sum[ch] += tot;
       if (tot > tot_max_ev) tot_max_ev = tot;
+
+      w_pha[k] = (adc >= cfg_.fers.threshold_adc) ? static_cast<double>(adc) : 0.0;
+      w_tot[k] = static_cast<double>(tot);
+      adc_pix[k] = adc;
+      w_adc_ch[ch] = static_cast<double>(adc);
+    }
+    if (!led && live_cb) live_cb(e, x, y, n_pix, adc_pix);
+    if (!led) {
+      RecoEvent re;
+      re.true_x = x;
+      re.true_y = y;
+      double rx = 0.0, ry = 0.0;
+      if (reco_.centroid(w_pha, rx, ry)) {
+        re.pha_x = rx;
+        re.pha_y = ry;
+        reco_.ml_position(w_phe, static_cast<double>(n_ph), z, rx, ry, re.ml_x, re.ml_y);
+      }
+      if (reco_.centroid(w_tot, rx, ry)) {
+        re.tot_x = rx;
+        re.tot_y = ry;
+      }
+      reco_.nn_position(w_adc_ch, re.nn_x, re.nn_y);
+      res.reco.push_back(re);
+      if (cfg_.nn.train) {
+        std::array<long, 64> a{};
+        for (int c = 0; c < 64; ++c) a[c] = static_cast<long>(w_adc_ch[c]);
+        res.nn_adc.push_back(a);
+      }
     }
     if (static_cast<long>(res.total_phe_hist.size()) <= total) {
       res.total_phe_hist.resize(static_cast<size_t>(total) + 1, 0);

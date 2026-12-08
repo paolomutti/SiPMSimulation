@@ -1,3 +1,4 @@
+reset
 set terminal pngcairo size 850,750 enhanced font 'Arial,12'
 set output 'data/plots/interaction_map.png'
 set pm3d map

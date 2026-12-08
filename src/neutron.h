@@ -10,6 +10,7 @@ struct NeutronTrack {
   double z_mm = 0.0;
   double energy_eV = 0.0;
   bool captured = false;
+  bool through_hole = true;
 };
 
 class NeutronSource {

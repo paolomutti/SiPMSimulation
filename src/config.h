@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <iosfwd>
 #include <string>
@@ -44,7 +45,16 @@ struct Config {
     int grid_z = 6;
     int photons_per_cell = 3000;
     int max_steps = 2000;
+    std::string map_in;
+    std::string map_out;
   } opt;
+
+  struct Absorber {
+    bool enabled = false;
+    double hole_diameter_mm = 0.1;
+    double hole_x_mm = 0.0;
+    double hole_y_mm = 0.0;
+  } absorber;
 
   struct Sipm {
     int n_pixels = 8;
@@ -54,6 +64,16 @@ struct Config {
     double vbr_V = 38.0;
     double overvoltage_V = 2.7;
     double gain = 2.5e6;
+    std::array<int, 64> panel_map = {
+        47, 45, 39, 37, 38, 36, 46, 44,
+        55, 53, 63, 61, 62, 60, 54, 52,
+        43, 41, 35, 33, 34, 32, 42, 40,
+        51, 49, 59, 57, 58, 56, 50, 48,
+        10,  8,  2,  0,  3,  1, 11,  9,
+        18, 16, 26, 24, 27, 25, 19, 17,
+        14, 12,  6,  4,  7,  5, 15, 13,
+        22, 20, 30, 28, 31, 29, 23, 21,
+    };
   } sipm;
 
   struct Fers {
@@ -69,6 +89,26 @@ struct Config {
     double tot_lsb_ns = 0.5;
     int tot_bits = 9;
   } fers;
+
+  struct Reco {
+    double diff_range_mm = 3.0;
+    double diff_bin_mm = 0.1;
+  } reco;
+
+  struct Nn {
+    bool train = false;
+    std::string weights = "nn_weights.dat";
+    std::string data = "nn_train.dat";
+    int fit_hidden = 0;
+    int fit_epochs = 0;
+  } nn;
+
+  struct Live {
+    bool enabled = false;
+    long events = 100;
+    double hz = 2.0;
+    std::string outdir = "live";
+  } live;
 
   struct Source {
     std::string mode = "neutron";

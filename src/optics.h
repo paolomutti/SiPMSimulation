@@ -18,7 +18,11 @@ struct OpticsCell {
 class OpticsMap {
 public:
   void build(const Config& cfg, const PixelMapper& mapper, Rng& rng);
+  bool save(const std::string& path) const;
+  bool load(const std::string& path);
   const OpticsCell& cell_at(double x, double y, double z) const;
+  OpticsCell response(double x_mm, double y_mm, double z_mm) const;
+  bool empty() const { return cells_.empty(); }
 
   const std::vector<double>& ce_vs_z() const { return ce_vs_z_; }
   const std::vector<double>& ce_vs_x() const { return ce_vs_x_; }

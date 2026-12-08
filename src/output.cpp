@@ -81,13 +81,19 @@ void write_run_info(const std::string& dir, const Config& cfg, const Gs20Materia
     << cfg.sipm.active_mm << " mm, PDE " << cfg.sipm.pde << " at 395 nm\n";
   f << "sipm_bias: VBR = " << cfg.sipm.vbr_V << " V, Vop = VBR + " << cfg.sipm.overvoltage_V
     << " V, gain = " << cfg.sipm.gain << " e/phe\n";
+  f << "panel_map = Hamamatsu S14161-3050AS-08 physical pixel -> A5202 channel, 8 rows x 8 cols:\n";
+  for (int j = 0; j < 8; ++j) {
+    f << "  ";
+    for (int i = 0; i < 8; ++i) f << cfg.sipm.panel_map[j * 8 + i] << (i + 1 < 8 ? "," : "\n");
+  }
+  f << "per-pixel outputs (pixel_*.dat) are indexed by A5202 channel; reco uses physical pixels\n";
   f << "fers = A5202 (2x CITIROC-1A), range " << (cfg.fers.hg ? "HG" : "LG")
     << ", Cf = " << cfg.fers.cf_fF << " fF, shaper_gain = " << cfg.fers.shaper_gain << "\n";
   f << "fers_adc = " << cfg.fers.adc_bits << " bit over " << cfg.fers.adc_fs_V
     << " V full scale, noise = " << cfg.fers.noise_lsb << " LSB\n";
   f << "source = " << cfg.src.mode
     << (cfg.src.mode == "led" ? " (LED mu=" + std::to_string(cfg.src.led_mean_photons) +
-        " ph/pulse, pixel " + std::to_string(cfg.src.led_pixel) + ")" : " (thermal neutron beam)")
+        " ph/pulse, A5202 channel " + std::to_string(cfg.src.led_pixel) + ")" : " (thermal neutron beam)")
     << "\n";
   f << "fers_timing = threshold " << cfg.fers.threshold_adc << " ADC (ZS "
     << (cfg.fers.zero_suppress ? "on" : "off") << "), fast shaper "
@@ -105,6 +111,7 @@ void write_run_info(const std::string& dir, const Config& cfg, const Gs20Materia
   f << "n_events = " << res.n_events << "\n";
   f << "n_captured = " << res.n_captured << "\n";
   f << "n_transmitted = " << res.n_transmitted << "\n";
+  f << "n_absorbed_by_collimator = " << res.n_absorbed << "\n";
   f << "measured_capture_fraction = "
     << (res.n_events > 0 ? static_cast<double>(res.n_captured) / res.n_events : 0.0) << "\n";
   f << "mean_collection_efficiency = " << map.mean_ce() << "\n";
@@ -165,7 +172,7 @@ void write_total_adc_hist(const std::string& dir, const SimResults& res) {
 void write_pixel_mean(const std::string& dir, const SimResults& res) {
   std::ofstream f = open_file(dir, "pixel_mean.dat");
   int n = 8;
-  f << "# mean phe per pixel, 8 rows (y) x 8 cols (x), row-major, pixel index = row*8+col\n";
+  f << "# mean phe per A5202 channel, 8 rows x 8 cols of the channel grid, index = row*8+col\n";
   for (int j = 0; j < n; ++j) {
     for (int i = 0; i < n; ++i) {
       double mean = res.n_captured > 0 ? res.pixel_sum[j * n + i] / res.n_captured : 0.0;
@@ -177,7 +184,7 @@ void write_pixel_mean(const std::string& dir, const SimResults& res) {
 void write_pixel_adc_mean(const std::string& dir, const SimResults& res) {
   std::ofstream f = open_file(dir, "pixel_adc_mean.dat");
   int n = 8;
-  f << "# mean ADC counts per A5202 channel, 8 rows (y) x 8 cols (x), row-major\n";
+  f << "# mean ADC counts per A5202 channel, 8 rows x 8 cols of the channel grid, index = row*8+col\n";
   for (int j = 0; j < n; ++j) {
     for (int i = 0; i < n; ++i) {
       double mean = res.n_captured > 0 ? res.pixel_adc_sum[j * n + i] / res.n_captured : 0.0;
@@ -188,7 +195,7 @@ void write_pixel_adc_mean(const std::string& dir, const SimResults& res) {
 
 void write_pixel_hist(const std::string& dir, const SimResults& res) {
   std::ofstream f = open_file(dir, "pixel_hist.dat");
-  f << "# data sets separated by a double blank line; gnuplot index = row*8+col (pixel index)\n";
+  f << "# data sets separated by a double blank line; gnuplot index = A5202 channel (Hamamatsu panel map applied)\n";
   f << "# each data set: phe counts\n";
   for (int k = 0; k < 64; ++k) {
     for (size_t p = 0; p < res.pixel_hist[k].size(); ++p) {
@@ -200,7 +207,7 @@ void write_pixel_hist(const std::string& dir, const SimResults& res) {
 
 void write_pixel_adc_hist(const std::string& dir, const SimResults& res) {
   std::ofstream f = open_file(dir, "pixel_adc_hist.dat");
-  f << "# data sets separated by a double blank line; gnuplot index = row*8+col (pixel index)\n";
+  f << "# data sets separated by a double blank line; gnuplot index = A5202 channel (Hamamatsu panel map applied)\n";
   f << "# each data set: ADC counts per A5202 channel (multiphoton spectrum, peaks at n*ADC/phe)\n";
   for (int k = 0; k < 64; ++k) {
     for (size_t a = 0; a < res.pixel_adc_hist[k].size(); ++a) {
@@ -212,7 +219,7 @@ void write_pixel_adc_hist(const std::string& dir, const SimResults& res) {
 
 void write_pixel_tot_hist(const std::string& dir, const SimResults& res) {
   std::ofstream f = open_file(dir, "pixel_tot_hist.dat");
-  f << "# data sets separated by a double blank line; gnuplot index = row*8+col (pixel index)\n";
+  f << "# data sets separated by a double blank line; gnuplot index = A5202 channel (Hamamatsu panel map applied)\n";
   f << "# each data set: ToT per A5202 channel in LSB (9-bit, max 511)\n";
   for (int k = 0; k < 64; ++k) {
     for (size_t a = 0; a < res.pixel_tot_hist[k].size(); ++a) {
@@ -235,6 +242,117 @@ void write_ce_profiles(const std::string& dir, const OpticsMap& map) {
     f << "# x_center_mm collection_efficiency\n";
     for (size_t i = 0; i < map.ce_vs_x().size(); ++i) {
       f << map.x_centers()[i] << " " << map.ce_vs_x()[i] << "\n";
+    }
+  }
+}
+
+void write_reco_events(const std::string& dir, const SimResults& res) {
+  std::ofstream f = open_file(dir, "reco_events.dat");
+  f << "# true_x true_y pha_x pha_y tot_x tot_y ml_x ml_y nn_x nn_y  [mm, physical pixel coordinates]\n";
+  for (const RecoEvent& re : res.reco) {
+    f << re.true_x << " " << re.true_y << " " << re.pha_x << " " << re.pha_y << " "
+      << re.tot_x << " " << re.tot_y << " " << re.ml_x << " " << re.ml_y << " " << re.nn_x << " "
+      << re.nn_y << "\n";
+  }
+}
+
+void write_reco_diff(const std::string& dir, const Config& cfg, const SimResults& res) {
+  std::ofstream f = open_file(dir, "reco_diff.dat");
+  f << "# bin_center_mm dx_pha dy_pha dx_tot dy_tot dx_ml dy_ml dx_nn dy_nn  (reconstructed - true interaction position)\n";
+  int nb = static_cast<int>(std::lround(2.0 * cfg.reco.diff_range_mm / cfg.reco.diff_bin_mm)) + 1;
+  std::vector<long> h(static_cast<size_t>(nb) * 8, 0);
+  auto bin_of = [&](double d) {
+    if (!std::isfinite(d)) return -1;
+    int b = static_cast<int>(std::lround((d + cfg.reco.diff_range_mm) / cfg.reco.diff_bin_mm));
+    if (b < 0 || b >= nb) return -1;
+    return b;
+  };
+  for (const RecoEvent& re : res.reco) {
+    int b;
+    if ((b = bin_of(re.pha_x - re.true_x)) >= 0) ++h[b];
+    if ((b = bin_of(re.pha_y - re.true_y)) >= 0) ++h[nb + b];
+    if ((b = bin_of(re.tot_x - re.true_x)) >= 0) ++h[2 * nb + b];
+    if ((b = bin_of(re.tot_y - re.true_y)) >= 0) ++h[3 * nb + b];
+    if ((b = bin_of(re.ml_x - re.true_x)) >= 0) ++h[4 * nb + b];
+    if ((b = bin_of(re.ml_y - re.true_y)) >= 0) ++h[5 * nb + b];
+    if ((b = bin_of(re.nn_x - re.true_x)) >= 0) ++h[6 * nb + b];
+    if ((b = bin_of(re.nn_y - re.true_y)) >= 0) ++h[7 * nb + b];
+  }
+  for (int b = 0; b < nb; ++b) {
+    double c = -cfg.reco.diff_range_mm + b * cfg.reco.diff_bin_mm;
+    f << c << " " << h[b] << " " << h[nb + b] << " " << h[2 * nb + b] << " " << h[3 * nb + b]
+      << " " << h[4 * nb + b] << " " << h[5 * nb + b] << " " << h[6 * nb + b] << " "
+      << h[7 * nb + b] << "\n";
+  }
+}
+
+void write_nn_train(const std::string& dir, const SimResults& res) {
+  if (res.nn_adc.empty() || res.nn_adc.size() != res.reco.size()) return;
+  std::ofstream f = open_file(dir, "nn_train.dat");
+  f << "# one line per captured event: true_x true_y adc_ch0 .. adc_ch63 (post-ZS, A5202 channel order)\n";
+  for (size_t i = 0; i < res.reco.size(); ++i) {
+    f << res.reco[i].true_x << " " << res.reco[i].true_y;
+    for (int c = 0; c < 64; ++c) f << " " << res.nn_adc[i][c];
+    f << "\n";
+  }
+}
+
+void write_pixel_maps_phys(const std::string& dir, const Config& cfg, const SimResults& res) {
+  auto write_xy = [&](const char* name, const char* header, const std::array<double, 64>& sum) {
+    std::ofstream f = open_file(dir, name);
+    f << header;
+    for (int j = 0; j < 8; ++j) {
+      for (int i = 0; i < 8; ++i) {
+        int p = j * 8 + i;
+        int ch = cfg.sipm.panel_map[p];
+        double mean = res.n_captured > 0 ? sum[ch] / res.n_captured : 0.0;
+        f << i << " " << j << " " << mean << "\n";
+      }
+      f << "\n";
+    }
+  };
+  write_xy("pixel_mean_phys.dat",
+           "# col row mean_phe, physical pixel layout (panel map undone; row 0 = y=-12 mm side)\n",
+           res.pixel_sum);
+  write_xy("pixel_adc_mean_phys.dat",
+           "# col row mean_adc, physical pixel layout (panel map undone; row 0 = y=-12 mm side)\n",
+           res.pixel_adc_sum);
+  std::ofstream f = open_file(dir, "panel_map_labels.dat");
+  f << "# col row A5202_channel, Hamamatsu panel map in physical layout (for plot labels)\n";
+  for (int j = 0; j < 8; ++j) {
+    for (int i = 0; i < 8; ++i) {
+      f << i << " " << j << " " << cfg.sipm.panel_map[j * 8 + i] << "\n";
+    }
+  }
+}
+
+void write_live_frame(const std::string& dir, const Config& cfg, long event, double x_mm,
+                      double y_mm, const std::array<long, 65>& n_pix,
+                      const std::array<long, 64>& adc_pix) {
+  double pitch = cfg.sipm.pitch_mm;
+  double half = cfg.sipm.n_pixels * pitch / 2.0;
+  {
+    std::ofstream f = open_file(dir, "true.dat");
+    f << "# x_mm y_mm event  (true interaction point, physical coordinates)\n";
+    f << x_mm << " " << y_mm << " " << event << "\n";
+  }
+  std::ofstream f = open_file(dir, "pixels.dat");
+  f << "# x_center_mm y_center_mm photons_on_pixel adc_post_zs  (PHYSICAL layout; raw photons shown,\n"
+       "# adc column kept for reference only, threshold NOT applied in the live plot)\n";
+  for (int j = 0; j < 8; ++j) {
+    for (int i = 0; i < 8; ++i) {
+      int p = j * 8 + i;
+      f << (i + 0.5) * pitch - half << " " << (j + 0.5) * pitch - half << " " << n_pix[p] << " "
+        << adc_pix[p] << "\n";
+    }
+    f << "\n";
+  }
+  std::ofstream g = open_file(dir, "panel_map.dat");
+  g << "# x_center_mm y_center_mm A5202_channel  (Hamamatsu panel map as labels on the physical layout)\n";
+  for (int j = 0; j < 8; ++j) {
+    for (int i = 0; i < 8; ++i) {
+      g << (i + 0.5) * pitch - half << " " << (j + 0.5) * pitch - half << " "
+        << cfg.sipm.panel_map[j * 8 + i] << "\n";
     }
   }
 }

@@ -1,3 +1,4 @@
+reset
 set terminal pngcairo size 900,650 enhanced font 'Arial,12'
 set output 'data/plots/total_adc_spectrum.png'
 set xlabel 'total charge per captured neutron [ADC counts, sum over 64 A5202 channels]'

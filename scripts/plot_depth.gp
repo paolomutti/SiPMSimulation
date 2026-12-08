@@ -1,3 +1,4 @@
+reset
 set terminal pngcairo size 900,650 enhanced font 'Arial,12'
 set output 'data/plots/interaction_depth.png'
 set xlabel 'interaction depth z [mm] (0 = entrance face, 4 = SiPM-coupled face)'

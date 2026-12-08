@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iomanip>
 #include <limits>
 
 namespace {
@@ -170,6 +172,116 @@ void OpticsMap::build(const Config& cfg, const PixelMapper& mapper, Rng& rng) {
   for (int iz = 0; iz < nz_; ++iz) ce_vs_z_[iz] /= cnt_z[iz];
   for (int ix = 0; ix < nx_; ++ix) ce_vs_x_[ix] /= cnt_x[ix];
   mean_ce_ = cells_.empty() ? 0.0 : ce_sum / cells_.size();
+}
+
+bool OpticsMap::save(const std::string& path) const {
+  std::ofstream f(path);
+  if (!f) return false;
+  f << "# optics map: nx ny nz sx sy sz, then per cell: ce pix_prob[0..64]\n";
+  f << nx_ << " " << ny_ << " " << nz_ << " " << cfg_.geom.size_x_mm << " "
+    << cfg_.geom.size_y_mm << " " << cfg_.geom.size_z_mm << "\n";
+  f << std::setprecision(17);
+  for (const auto& c : cells_) {
+    f << c.ce;
+    for (int k = 0; k < 65; ++k) f << " " << c.pix_prob[k];
+    f << "\n";
+  }
+  return static_cast<bool>(f);
+}
+
+bool OpticsMap::load(const std::string& path) {
+  std::ifstream f(path);
+  if (!f) return false;
+  std::string comment;
+  std::getline(f, comment);
+  int nx = 0, ny = 0, nz = 0;
+  double sx = 0.0, sy = 0.0, sz = 0.0;
+  f >> nx >> ny >> nz >> sx >> sy >> sz;
+  if (!f || nx <= 0 || ny <= 0 || nz <= 0) return false;
+  cfg_.opt.grid_x = nx;
+  cfg_.opt.grid_y = ny;
+  cfg_.opt.grid_z = nz;
+  cfg_.geom.size_x_mm = sx;
+  cfg_.geom.size_y_mm = sy;
+  cfg_.geom.size_z_mm = sz;
+  nx_ = nx;
+  ny_ = ny;
+  nz_ = nz;
+  cells_.assign(static_cast<size_t>(nx_) * ny_ * nz_, OpticsCell{});
+  for (auto& c : cells_) {
+    if (!(f >> c.ce)) return false;
+    for (int k = 0; k < 65; ++k)
+      if (!(f >> c.pix_prob[k])) return false;
+    c.suffix[65] = 0.0;
+    for (int k = 64; k >= 0; --k) c.suffix[k] = c.pix_prob[k] + c.suffix[k + 1];
+    double s0 = c.suffix[0];
+    if (s0 > 0.0) {
+      for (int k = 0; k < 65; ++k) c.pix_prob[k] /= s0;
+      for (int k = 0; k <= 65; ++k) c.suffix[k] /= s0;
+    }
+  }
+  ce_vs_z_.assign(nz_, 0.0);
+  ce_vs_x_.assign(nx_, 0.0);
+  z_centers_.assign(nz_, 0.0);
+  x_centers_.assign(nx_, 0.0);
+  std::vector<long> cnt_z(nz_, 0), cnt_x(nx_, 0);
+  double ce_sum = 0.0;
+  for (int iz = 0; iz < nz_; ++iz) {
+    z_centers_[iz] = (iz + 0.5) * sz / nz_;
+    for (int iy = 0; iy < ny_; ++iy) {
+      for (int ix = 0; ix < nx_; ++ix) {
+        double ce = cells_[index(ix, iy, iz)].ce;
+        ce_vs_z_[iz] += ce;
+        cnt_z[iz] += 1;
+        ce_vs_x_[ix] += ce;
+        cnt_x[ix] += 1;
+        ce_sum += ce;
+      }
+    }
+  }
+  for (int ix = 0; ix < nx_; ++ix) x_centers_[ix] = -sx / 2.0 + (ix + 0.5) * sx / nx_;
+  for (int iz = 0; iz < nz_; ++iz) ce_vs_z_[iz] /= cnt_z[iz];
+  for (int ix = 0; ix < nx_; ++ix) ce_vs_x_[ix] /= cnt_x[ix];
+  mean_ce_ = cells_.empty() ? 0.0 : ce_sum / cells_.size();
+  return true;
+}
+
+OpticsCell OpticsMap::response(double x, double y, double z) const {
+  const double sx = cfg_.geom.size_x_mm;
+  const double sy = cfg_.geom.size_y_mm;
+  const double sz = cfg_.geom.size_z_mm;
+  double fx = (x + sx / 2.0) / (sx / nx_) - 0.5;
+  double fy = (y + sy / 2.0) / (sy / ny_) - 0.5;
+  double fz = z / (sz / nz_) - 0.5;
+  fx = clampd(fx, 0.0, nx_ - 1.0);
+  fy = clampd(fy, 0.0, ny_ - 1.0);
+  fz = clampd(fz, 0.0, nz_ - 1.0);
+  int i0 = static_cast<int>(fx), j0 = static_cast<int>(fy), k0 = static_cast<int>(fz);
+  int i1 = std::min(i0 + 1, nx_ - 1), j1 = std::min(j0 + 1, ny_ - 1),
+      k1 = std::min(k0 + 1, nz_ - 1);
+  double tx = fx - i0, ty = fy - j0, tz = fz - k0;
+  OpticsCell out;
+  for (int c = 0; c < 65; ++c) {
+    double v000 = cells_[index(i0, j0, k0)].pix_prob[c];
+    double v100 = cells_[index(i1, j0, k0)].pix_prob[c];
+    double v010 = cells_[index(i0, j1, k0)].pix_prob[c];
+    double v110 = cells_[index(i1, j1, k0)].pix_prob[c];
+    double v001 = cells_[index(i0, j0, k1)].pix_prob[c];
+    double v101 = cells_[index(i1, j0, k1)].pix_prob[c];
+    double v011 = cells_[index(i0, j1, k1)].pix_prob[c];
+    double v111 = cells_[index(i1, j1, k1)].pix_prob[c];
+    double vxy0 = (1 - tx) * ((1 - ty) * v000 + ty * v010) + tx * ((1 - ty) * v100 + ty * v110);
+    double vxy1 = (1 - tx) * ((1 - ty) * v001 + ty * v011) + tx * ((1 - ty) * v101 + ty * v111);
+    out.pix_prob[c] = (1 - tz) * vxy0 + tz * vxy1;
+  }
+  double ce000 = cells_[index(i0, j0, k0)].ce, ce100 = cells_[index(i1, j0, k0)].ce,
+         ce010 = cells_[index(i0, j1, k0)].ce, ce110 = cells_[index(i1, j1, k0)].ce,
+         ce001 = cells_[index(i0, j0, k1)].ce, ce101 = cells_[index(i1, j0, k1)].ce,
+         ce011 = cells_[index(i0, j1, k1)].ce, ce111 = cells_[index(i1, j1, k1)].ce;
+  double cxy0 = (1 - tx) * ((1 - ty) * ce000 + ty * ce010) + tx * ((1 - ty) * ce100 + ty * ce110);
+  double cxy1 = (1 - tx) * ((1 - ty) * ce001 + ty * ce011) + tx * ((1 - ty) * ce101 + ty * ce111);
+  out.ce = (1 - tz) * cxy0 + tz * cxy1;
+  return out;
 }
 
 const OpticsCell& OpticsMap::cell_at(double x, double y, double z) const {

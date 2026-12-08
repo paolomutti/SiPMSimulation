@@ -38,6 +38,12 @@ Config parse_args(int argc, char** argv) {
     else if (a == "--fast-shaper-ns") c.fers.fast_shaper_ns = std::stod(next("--fast-shaper-ns"));
     else if (a == "--tot-lsb-ns") c.fers.tot_lsb_ns = std::stod(next("--tot-lsb-ns"));
     else if (a == "--tot-bits") c.fers.tot_bits = std::stoi(next("--tot-bits"));
+    else if (a == "--map-in") c.opt.map_in = next("--map-in");
+    else if (a == "--map-out") c.opt.map_out = next("--map-out");
+    else if (a == "--absorber") c.absorber.enabled = true;
+    else if (a == "--hole-mm") c.absorber.hole_diameter_mm = std::stod(next("--hole-mm"));
+    else if (a == "--hole-x") c.absorber.hole_x_mm = std::stod(next("--hole-x"));
+    else if (a == "--hole-y") c.absorber.hole_y_mm = std::stod(next("--hole-y"));
     else if (a == "--mode") {
       std::string m = next("--mode");
       if (m == "neutron" || m == "led") c.src.mode = m;
@@ -78,6 +84,12 @@ void print_usage(std::ostream& os) {
         "  --tot-lsb-ns L        ToT LSB in ns, internal conversion only (default 0.5)\n"
         "  --tot-bits B          ToT register width in bits (default 9, max 511 LSB)\n"
         "  --mode neutron|led    source mode (default neutron)\n"
+        "  --map-out FILE        dump the optics map to FILE after building\n"
+        "  --map-in FILE         load the optics map from FILE instead of MC-building it\n"
+        "  --absorber            neutron absorber plate in front of the detector, with one hole\n"
+        "  --hole-mm D           hole diameter in mm (default 0.1)\n"
+        "  --hole-x X            hole center x in mm (default 0)\n"
+        "  --hole-y Y            hole center y in mm (default 0)\n"
         "  --led-mu M            LED mode: mean photons per pulse (default 15.7)\n"
         "  --led-pixel K         LED mode: illuminated pixel index 0..63 (default 36)\n"
         "  --selftest            run analytic checks and exit\n"
@@ -111,6 +123,13 @@ void print_config(std::ostream& os, const Config& c) {
      << "fers timing: threshold=" << c.fers.threshold_adc << " ADC (ZS " << (c.fers.zero_suppress ? "on" : "off") << "), fast shaper "
      << c.fers.fast_shaper_ns << " ns, ToT LSB=" << c.fers.tot_lsb_ns << " ns, "
      << c.fers.tot_bits << " bit (max " << ((1 << c.fers.tot_bits) - 1) << " LSB)\n"
+     << "absorber: " << (c.absorber.enabled ? "ON" : "off")
+     << (c.absorber.enabled
+             ? ", hole d=" + std::to_string(c.absorber.hole_diameter_mm) + " mm at (" +
+                   std::to_string(c.absorber.hole_x_mm) + ", " +
+                   std::to_string(c.absorber.hole_y_mm) + ") mm"
+             : "")
+     << "\n"
      << "source: mode=" << c.src.mode
      << (c.src.mode == "led" ? " (pulsed LED, mu=" + std::to_string(c.src.led_mean_photons)
         + " ph/pulse, pixel " + std::to_string(c.src.led_pixel) + ")" : " (thermal neutron beam)")
