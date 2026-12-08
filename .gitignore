@@ -1,8 +1,9 @@
 build/
-data/
 data_led/
 live/
 *.tmp
 nn_weights.dat
 nn_train.dat
 optics_map_*.txt
+data/*
+!data/led_measured.dat
