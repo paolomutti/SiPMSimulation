@@ -8,3 +8,5 @@ optics_map_*.txt
 data/*
 !data/led_measured.dat
 !data/led_measured_pha_hg.dat
+nn_train*.dat
+nn*.dat
