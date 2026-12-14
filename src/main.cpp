@@ -36,7 +36,8 @@ int main(int argc, char** argv) {
 
   if (cfg.nn.fit_hidden > 0) {
     bool ok = NnReco::train_mlp(cfg.nn.data, cfg.nn.weights, cfg.nn.fit_hidden,
-                                cfg.nn.fit_epochs, cfg.run.seed, cfg.geom.size_z_mm);
+                                cfg.nn.fit_epochs, cfg.run.seed, cfg.geom.size_z_mm,
+                                cfg.nn.arch == "cnn");
     return ok ? 0 : 1;
   }
 

@@ -62,6 +62,11 @@ Config parse_args(int argc, char** argv) {
     else if (a == "--nn-train") c.nn.train = std::stoi(next("--nn-train")) != 0;
     else if (a == "--nn-weights") c.nn.weights = next("--nn-weights");
     else if (a == "--nn-data") c.nn.data = next("--nn-data");
+    else if (a == "--nn-arch") {
+      std::string m = next("--nn-arch");
+      if (m == "mlp" || m == "cnn") c.nn.arch = m;
+      else throw std::runtime_error("--nn-arch must be mlp or cnn");
+    }
     else if (a == "--nn-input") {
       std::string m = next("--nn-input");
       if (m == "adc" || m == "adctot" || m == "adctotz") c.nn.input = m;
@@ -124,7 +129,8 @@ void print_usage(std::ostream& os) {
         "  --nn-weights FILE     MLP weights for NN position reco (default nn_weights.dat)\n"
         "  --nn-data FILE        training data for --nn-fit (default nn_train.dat)\n"
         "  --nn-input adc|adctot|adctotz  NN input: 64 ADC, 128 = ADC+ToT, 129 = ADC+ToT+true z (default adc; z is sim-only)\n"
-        "  --nn-fit H EPOCHS     train the MLP on --nn-data and write --nn-weights, then exit\n"
+        "  --nn-fit H EPOCHS     train the net on --nn-data and write --nn-weights, then exit\n"
+        "  --nn-arch mlp|cnn     net architecture for --nn-fit (default mlp)\n"
         "  --live                live mode: real-time plot frames, 100 neutrons at 2 Hz\n"
         "  --live-events N       live mode: number of neutrons (default 100)\n"
         "  --live-hz H           live mode: event rate in Hz (default 2)\n"
@@ -171,7 +177,7 @@ void print_config(std::ostream& os, const Config& c) {
      << c.fers.threshold_adc << " ADC; diff hist +/-"
      << c.reco.diff_range_mm << " mm, bin " << c.reco.diff_bin_mm << " mm\n"
      << "nn: train=" << (c.nn.train ? 1 : 0) << ", weights=" << c.nn.weights
-     << ", data=" << c.nn.data << ", input=" << c.nn.input
+     << ", data=" << c.nn.data << ", input=" << c.nn.input << ", arch=" << c.nn.arch
      << (c.nn.fit_hidden > 0 ? ", fit=" + std::to_string(c.nn.fit_hidden) + "x" +
                                   std::to_string(c.nn.fit_epochs) : "")
      << "\n"

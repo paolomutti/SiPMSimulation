@@ -102,6 +102,7 @@ struct Config {
     int fit_hidden = 0;
     int fit_epochs = 0;
     std::string input = "adc";
+    std::string arch = "mlp";
   } nn;
 
   struct Live {
