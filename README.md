@@ -5,7 +5,7 @@ Units: **phe** up to the SiPM, **ADC counts** and **ToT in LSB** after the FERS 
 
 ## Detector model
 
-- Scintillator: **GS20 lithium glass**, 24 x 24 x 4 mm (x, y, thickness z).
+- Scintillator: **GS20 lithium glass**, 25.6 x 25.6 x 4 mm (x, y, thickness z).
   - density 2.50 g/cm3, total Li density 1.7e22 cm-3, **95% Li-6 enriched**
     (natural Li is 7.5% Li-6; both values are kept in the config).
   - Thermal capture: Li-6(n,alpha)t, Q = 4.783 MeV (alpha 2.05 MeV + triton 2.73 MeV,
@@ -118,7 +118,7 @@ Useful options: `--energy-eV`, `--pde`, `--sipm-gain`, `--reflectivity`,
 
 ## Method notes
 
-- Neutrons enter perpendicular to the 24x24 mm face at z = 0; the interaction
+- Neutrons enter perpendicular to the 25.6x25.6 mm face at z = 0; the interaction
   depth is sampled as z = -lambda ln(1-u), u uniform in [0,1). Neutrons with
   z > 4 mm are counted as transmitted.
 - Photon transport is done per photon with a random walk between the 6 faces.

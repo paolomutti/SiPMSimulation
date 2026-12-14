@@ -7,8 +7,8 @@
 
 struct Config {
   struct Geometry {
-    double size_x_mm = 24.0;
-    double size_y_mm = 24.0;
+    double size_x_mm = 25.6;
+    double size_y_mm = 25.6;
     double size_z_mm = 4.0;
   } geom;
 
