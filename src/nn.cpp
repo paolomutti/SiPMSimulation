@@ -9,13 +9,14 @@
 #include <random>
 #include <sstream>
 
-bool NnReco::load(const std::string& path, double adc_scale, double tot_scale) {
+bool NnReco::load(const std::string& path, double adc_scale, double tot_scale, double z_scale) {
   ready_ = false;
   std::ifstream f(path);
   if (!f) return false;
   int in_dim = 0, hidden = 0, out_dim = 0;
   f >> in_dim >> hidden >> out_dim;
-  if (!f || (in_dim != 64 && in_dim != 128) || out_dim != 2 || hidden <= 0) return false;
+  if (!f || (in_dim != 64 && in_dim != 128 && in_dim != 129) || out_dim != 2 || hidden <= 0)
+    return false;
   w1_.assign(static_cast<size_t>(hidden) * in_dim, 0.0);
   b1_.assign(hidden, 0.0);
   w2_.assign(static_cast<size_t>(2) * hidden, 0.0);
@@ -29,11 +30,12 @@ bool NnReco::load(const std::string& path, double adc_scale, double tot_scale) {
   hidden_ = hidden;
   adc_scale_ = adc_scale > 0.0 ? adc_scale : 1.0;
   tot_scale_ = tot_scale > 0.0 ? tot_scale : 1.0;
+  z_scale_ = z_scale > 0.0 ? z_scale : 1.0;
   ready_ = true;
   return true;
 }
 
-void NnReco::forward(const std::array<double, 128>& in, double& x_mm, double& y_mm) const {
+void NnReco::forward(const std::array<double, 129>& in, double& x_mm, double& y_mm) const {
   if (!ready_) {
     x_mm = std::numeric_limits<double>::quiet_NaN();
     y_mm = std::numeric_limits<double>::quiet_NaN();
@@ -43,7 +45,7 @@ void NnReco::forward(const std::array<double, 128>& in, double& x_mm, double& y_
   for (int j = 0; j < hidden_; ++j) {
     double s = b1_[j];
     for (int i = 0; i < in_dim_; ++i) {
-      double scale = (i < 64) ? adc_scale_ : tot_scale_;
+      double scale = (i < 64) ? adc_scale_ : (i < 128 ? tot_scale_ : z_scale_);
       s += w1_[static_cast<size_t>(j) * in_dim_ + i] * (in[i] / scale);
     }
     h[j] = s > 0.0 ? s : 0.0;
@@ -58,7 +60,7 @@ void NnReco::forward(const std::array<double, 128>& in, double& x_mm, double& y_
 }
 
 bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path, int hidden,
-                       int epochs, uint64_t seed) {
+                       int epochs, uint64_t seed, double z_scale) {
   std::ifstream in(data_path);
   if (!in) {
     std::cerr << "nn-fit: cannot open " << data_path << "\n";
@@ -73,14 +75,23 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
     std::istringstream ss(line);
     std::array<double, 2> y{};
     if (!(ss >> y[0] >> y[1])) continue;
-    std::vector<double> x;
+    std::vector<double> raw;
     double v = 0.0;
-    while (ss >> v) x.push_back(v);
-    if (x.size() != 64 && x.size() != 128) continue;
+    while (ss >> v) raw.push_back(v);
+    if (raw.size() != 64 && raw.size() != 128 && raw.size() != 129) continue;
+    std::vector<double> x;
+    if (raw.size() == 129) {
+      // line = x y true_z adc0..63 tot0..63: move z to the last input, scaled by z_scale
+      double z = raw[0] / z_scale;
+      x.assign(raw.begin() + 1, raw.end());
+      for (int i = 0; i < 128; ++i) x[i] /= (i < 64) ? 8191.0 : 511.0;
+      x.push_back(z);
+    } else {
+      x = std::move(raw);
+      for (size_t i = 0; i < x.size(); ++i) x[i] /= (i < 64) ? 8191.0 : 511.0;
+    }
     if (in_dim == 0) in_dim = static_cast<int>(x.size());
     if (static_cast<int>(x.size()) != in_dim) continue;
-    for (int i = 0; i < in_dim; ++i)
-      x[i] /= (i < 64) ? 8191.0 : 511.0;
     X.push_back(std::move(x));
     Y.push_back(y);
   }

@@ -113,6 +113,7 @@ SimResults Simulation::run(const std::function<void(long, double, double,
       RecoEvent re;
       re.true_x = x;
       re.true_y = y;
+      re.true_z = z;
       double rx = 0.0, ry = 0.0;
       if (reco_.centroid(w_pha, rx, ry)) {
         re.pha_x = rx;
@@ -123,7 +124,7 @@ SimResults Simulation::run(const std::function<void(long, double, double,
         re.tot_x = rx;
         re.tot_y = ry;
       }
-      reco_.nn_position(w_adc_ch, w_tot_ch, re.nn_x, re.nn_y);
+      reco_.nn_position(w_adc_ch, w_tot_ch, z, re.nn_x, re.nn_y);
       res.reco.push_back(re);
       if (cfg_.nn.train) {
         std::array<long, 128> a{};

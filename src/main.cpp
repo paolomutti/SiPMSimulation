@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
 
   if (cfg.nn.fit_hidden > 0) {
     bool ok = NnReco::train_mlp(cfg.nn.data, cfg.nn.weights, cfg.nn.fit_hidden,
-                                cfg.nn.fit_epochs, cfg.run.seed);
+                                cfg.nn.fit_epochs, cfg.run.seed, cfg.geom.size_z_mm);
     return ok ? 0 : 1;
   }
 
@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
   output::write_ce_profiles(cfg.run.outdir, map);
   output::write_reco_events(cfg.run.outdir, res);
   output::write_reco_diff(cfg.run.outdir, cfg, res);
-  if (cfg.nn.train) output::write_nn_train(cfg.run.outdir, res);
+  if (cfg.nn.train) output::write_nn_train(cfg.run.outdir, cfg, res);
 
   long tot_counts = 0;
   double tot_sum = 0.0, adc_sum = 0.0;

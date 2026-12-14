@@ -28,7 +28,7 @@ void write_ce_profiles(const std::string& dir, const OpticsMap& map);
 
 void write_reco_events(const std::string& dir, const SimResults& res);
 void write_reco_diff(const std::string& dir, const Config& cfg, const SimResults& res);
-void write_nn_train(const std::string& dir, const SimResults& res);
+void write_nn_train(const std::string& dir, const Config& cfg, const SimResults& res);
 void write_live_frame(const std::string& dir, const Config& cfg, long event, double x_mm,
                       double y_mm, const std::array<long, 65>& n_pix,
                       const std::array<long, 64>& adc_pix);

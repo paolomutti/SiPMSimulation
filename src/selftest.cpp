@@ -188,9 +188,9 @@ int run_selftest(const Config& cfg, const Gs20Material& mat, const FersA5202& fe
       w << "0 0\n";
     }
     NnReco nn;
-    check(nn.load(tmp, 8191.0, 511.0) && nn.ready() && nn.in_dim() == 64,
+    check(nn.load(tmp, 8191.0, 511.0, 4.0) && nn.ready() && nn.in_dim() == 64,
           "NN weights file loads (64-8-2 MLP)");
-    std::array<double, 128> in{};
+    std::array<double, 129> in{};
     in[0] = 8191.0;
     in[1] = 8191.0;
     double nx = 0.0, ny = 0.0;
@@ -217,9 +217,9 @@ int run_selftest(const Config& cfg, const Gs20Material& mat, const FersA5202& fe
         w << "0 0\n";
       }
       NnReco nn2;
-      check(nn2.load(tmp2, 8191.0, 511.0) && nn2.ready() && nn2.in_dim() == 128,
+      check(nn2.load(tmp2, 8191.0, 511.0, 4.0) && nn2.ready() && nn2.in_dim() == 128,
             "NN weights file loads (128-8-2 MLP, ADC+ToT)");
-      std::array<double, 128> in2{};
+      std::array<double, 129> in2{};
       in2[0] = 8191.0;
       in2[1] = 8191.0;
       double ax = 0.0, ay = 0.0;
@@ -228,6 +228,37 @@ int run_selftest(const Config& cfg, const Gs20Material& mat, const FersA5202& fe
                 std::fabs(ay - (-1.6)) < 1e-9,
             "NN forward pass computes correctly on a synthetic 128-input");
       std::remove(tmp2);
+    }
+    {
+      const char* tmp3 = "nn_selftest_weights129.tmp";
+      {
+        std::ofstream w(tmp3);
+        w << "129 8 2\n";
+        for (int j = 0; j < 8; ++j) {
+          for (int i = 0; i < 129; ++i) w << (i == j ? 1.0 : 0.0) << " ";
+          w << "\n";
+        }
+        for (int j = 0; j < 8; ++j) w << 0.0 << " ";
+        w << "\n";
+        for (int j = 0; j < 8; ++j) w << (j == 0 ? 3.2 : 0.0) << " ";
+        w << "\n";
+        for (int j = 0; j < 8; ++j) w << (j == 1 ? -1.6 : 0.0) << " ";
+        w << "\n";
+        w << "0 0\n";
+      }
+      NnReco nn3;
+      check(nn3.load(tmp3, 8191.0, 511.0, 4.0) && nn3.ready() && nn3.in_dim() == 129,
+            "NN weights file loads (129-8-2 MLP, ADC+ToT+z)");
+      std::array<double, 129> in3{};
+      in3[0] = 8191.0;
+      in3[1] = 8191.0;
+      in3[128] = 2.0;
+      double zx = 0.0, zy = 0.0;
+      nn3.forward(in3, zx, zy);
+      check(std::isfinite(zx) && std::isfinite(zy) && std::fabs(zx - 3.2) < 1e-9 &&
+                std::fabs(zy - (-1.6)) < 1e-9,
+            "NN forward pass computes correctly on a synthetic 129-input (with z)");
+      std::remove(tmp3);
     }
   }
 

@@ -8,7 +8,8 @@ Reconstructor::Reconstructor(const Config& cfg)
       half_x_mm_(cfg.geom.size_x_mm / 2.0),
       half_y_mm_(cfg.geom.size_y_mm / 2.0),
       pde_(cfg.sipm.pde),
-      adc_scale_(static_cast<double>((1 << cfg.fers.adc_bits) - 1)) {}
+      adc_scale_(static_cast<double>((1 << cfg.fers.adc_bits) - 1)),
+      z_scale_(cfg.geom.size_z_mm) {}
 
 void Reconstructor::pixel_center(int channel, double& x_mm, double& y_mm) const {
   int i = channel % 8;
@@ -78,18 +79,19 @@ bool Reconstructor::ml_position(const std::array<double, 64>& phe, double n_ph, 
 }
 
 bool Reconstructor::load_nn(const std::string& path) {
-  return nn_.load(path, adc_scale_, static_cast<double>((1 << 9) - 1));
+  return nn_.load(path, adc_scale_, static_cast<double>((1 << 9) - 1), z_scale_);
 }
 
 bool Reconstructor::nn_position(const std::array<double, 64>& adc_channel,
-                                const std::array<double, 64>& tot_channel, double& x_mm,
-                                double& y_mm) const {
+                                const std::array<double, 64>& tot_channel, double z_mm,
+                                double& x_mm, double& y_mm) const {
   if (!nn_.ready()) return false;
-  std::array<double, 128> in{};
+  std::array<double, 129> in{};
   for (int c = 0; c < 64; ++c) {
     in[c] = adc_channel[c];
     in[64 + c] = tot_channel[c];
   }
+  in[128] = z_mm;
   nn_.forward(in, x_mm, y_mm);
   return true;
 }

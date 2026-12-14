@@ -11,6 +11,7 @@
 struct RecoEvent {
   double true_x = 0.0;
   double true_y = 0.0;
+  double true_z = 0.0;
   double pha_x = std::numeric_limits<double>::quiet_NaN();
   double pha_y = std::numeric_limits<double>::quiet_NaN();
   double tot_x = std::numeric_limits<double>::quiet_NaN();
@@ -36,7 +37,8 @@ public:
 
   bool load_nn(const std::string& path);
   bool nn_position(const std::array<double, 64>& adc_channel,
-                   const std::array<double, 64>& tot_channel, double& x_mm, double& y_mm) const;
+                   const std::array<double, 64>& tot_channel, double z_mm, double& x_mm,
+                   double& y_mm) const;
 
 private:
   double pitch_mm_;
@@ -45,6 +47,7 @@ private:
   double half_y_mm_;
   double pde_;
   double adc_scale_;
+  double z_scale_;
   const OpticsMap* map_ = nullptr;
   NnReco nn_;
 };

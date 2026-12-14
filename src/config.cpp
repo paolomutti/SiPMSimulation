@@ -64,8 +64,8 @@ Config parse_args(int argc, char** argv) {
     else if (a == "--nn-data") c.nn.data = next("--nn-data");
     else if (a == "--nn-input") {
       std::string m = next("--nn-input");
-      if (m == "adc" || m == "adctot") c.nn.input = m;
-      else throw std::runtime_error("--nn-input must be adc or adctot");
+      if (m == "adc" || m == "adctot" || m == "adctotz") c.nn.input = m;
+      else throw std::runtime_error("--nn-input must be adc, adctot or adctotz");
     }
     else if (a == "--nn-fit") {
       c.nn.fit_hidden = std::stoi(next("--nn-fit"));
@@ -123,7 +123,7 @@ void print_usage(std::ostream& os) {
         "  --nn-train 0|1        export NN training data to <out>/nn_train.dat (default 0)\n"
         "  --nn-weights FILE     MLP weights for NN position reco (default nn_weights.dat)\n"
         "  --nn-data FILE        training data for --nn-fit (default nn_train.dat)\n"
-        "  --nn-input adc|adctot NN input: 64 ADC channels, or 128 = ADC+ToT (default adc)\n"
+        "  --nn-input adc|adctot|adctotz  NN input: 64 ADC, 128 = ADC+ToT, 129 = ADC+ToT+true z (default adc; z is sim-only)\n"
         "  --nn-fit H EPOCHS     train the MLP on --nn-data and write --nn-weights, then exit\n"
         "  --live                live mode: real-time plot frames, 100 neutrons at 2 Hz\n"
         "  --live-events N       live mode: number of neutrons (default 100)\n"
