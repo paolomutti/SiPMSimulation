@@ -188,16 +188,47 @@ int run_selftest(const Config& cfg, const Gs20Material& mat, const FersA5202& fe
       w << "0 0\n";
     }
     NnReco nn;
-    check(nn.load(tmp, 8191.0) && nn.ready(), "NN weights file loads (64-8-2 MLP)");
-    std::array<double, 64> adc{};
-    adc[0] = 8191.0;
-    adc[1] = 8191.0;
+    check(nn.load(tmp, 8191.0, 511.0) && nn.ready() && nn.in_dim() == 64,
+          "NN weights file loads (64-8-2 MLP)");
+    std::array<double, 128> in{};
+    in[0] = 8191.0;
+    in[1] = 8191.0;
     double nx = 0.0, ny = 0.0;
-    nn.forward(adc, nx, ny);
+    nn.forward(in, nx, ny);
     check(std::isfinite(nx) && std::isfinite(ny) && std::fabs(nx - 3.2) < 1e-9 &&
               std::fabs(ny - (-1.6)) < 1e-9,
-          "NN forward pass computes correctly on a synthetic input");
+          "NN forward pass computes correctly on a synthetic 64-input");
     std::remove(tmp);
+    {
+      const char* tmp2 = "nn_selftest_weights128.tmp";
+      {
+        std::ofstream w(tmp2);
+        w << "128 8 2\n";
+        for (int j = 0; j < 8; ++j) {
+          for (int i = 0; i < 128; ++i) w << (i == j ? 1.0 : 0.0) << " ";
+          w << "\n";
+        }
+        for (int j = 0; j < 8; ++j) w << 0.0 << " ";
+        w << "\n";
+        for (int j = 0; j < 8; ++j) w << (j == 0 ? 3.2 : 0.0) << " ";
+        w << "\n";
+        for (int j = 0; j < 8; ++j) w << (j == 1 ? -1.6 : 0.0) << " ";
+        w << "\n";
+        w << "0 0\n";
+      }
+      NnReco nn2;
+      check(nn2.load(tmp2, 8191.0, 511.0) && nn2.ready() && nn2.in_dim() == 128,
+            "NN weights file loads (128-8-2 MLP, ADC+ToT)");
+      std::array<double, 128> in2{};
+      in2[0] = 8191.0;
+      in2[1] = 8191.0;
+      double ax = 0.0, ay = 0.0;
+      nn2.forward(in2, ax, ay);
+      check(std::isfinite(ax) && std::isfinite(ay) && std::fabs(ax - 3.2) < 1e-9 &&
+                std::fabs(ay - (-1.6)) < 1e-9,
+            "NN forward pass computes correctly on a synthetic 128-input");
+      std::remove(tmp2);
+    }
   }
 
   {

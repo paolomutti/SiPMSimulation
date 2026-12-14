@@ -77,11 +77,19 @@ bool Reconstructor::ml_position(const std::array<double, 64>& phe, double n_ph, 
   return true;
 }
 
-bool Reconstructor::load_nn(const std::string& path) { return nn_.load(path, adc_scale_); }
+bool Reconstructor::load_nn(const std::string& path) {
+  return nn_.load(path, adc_scale_, static_cast<double>((1 << 9) - 1));
+}
 
-bool Reconstructor::nn_position(const std::array<double, 64>& adc_channel, double& x_mm,
+bool Reconstructor::nn_position(const std::array<double, 64>& adc_channel,
+                                const std::array<double, 64>& tot_channel, double& x_mm,
                                 double& y_mm) const {
   if (!nn_.ready()) return false;
-  nn_.forward(adc_channel, x_mm, y_mm);
+  std::array<double, 128> in{};
+  for (int c = 0; c < 64; ++c) {
+    in[c] = adc_channel[c];
+    in[64 + c] = tot_channel[c];
+  }
+  nn_.forward(in, x_mm, y_mm);
   return true;
 }

@@ -29,7 +29,7 @@ struct SimResults {
   std::array<double, 64> pixel_tot_sum{};
   std::vector<std::array<double, 9>> events;
   std::vector<RecoEvent> reco;
-  std::vector<std::array<long, 64>> nn_adc;
+  std::vector<std::array<long, 128>> nn_adc;  // [0..63] ADC, [64..127] ToT, per A5202 channel
 };
 
 class Simulation {

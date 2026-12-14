@@ -289,10 +289,10 @@ void write_reco_diff(const std::string& dir, const Config& cfg, const SimResults
 void write_nn_train(const std::string& dir, const SimResults& res) {
   if (res.nn_adc.empty() || res.nn_adc.size() != res.reco.size()) return;
   std::ofstream f = open_file(dir, "nn_train.dat");
-  f << "# one line per captured event: true_x true_y adc_ch0 .. adc_ch63 (post-ZS, A5202 channel order)\n";
+  f << "# one line per captured event: true_x true_y adc_ch0..63 tot_ch0..63 (post-ZS ADC and 9-bit ToT, A5202 channel order)\n";
   for (size_t i = 0; i < res.reco.size(); ++i) {
     f << res.reco[i].true_x << " " << res.reco[i].true_y;
-    for (int c = 0; c < 64; ++c) f << " " << res.nn_adc[i][c];
+    for (int c = 0; c < 128; ++c) f << " " << res.nn_adc[i][c];
     f << "\n";
   }
 }

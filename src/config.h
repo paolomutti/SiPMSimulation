@@ -101,6 +101,7 @@ struct Config {
     std::string data = "nn_train.dat";
     int fit_hidden = 0;
     int fit_epochs = 0;
+    std::string input = "adc";
   } nn;
 
   struct Live {

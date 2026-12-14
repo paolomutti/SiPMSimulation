@@ -35,8 +35,8 @@ public:
                    double y0, double& x_mm, double& y_mm) const;
 
   bool load_nn(const std::string& path);
-  bool nn_position(const std::array<double, 64>& adc_channel, double& x_mm,
-                   double& y_mm) const;
+  bool nn_position(const std::array<double, 64>& adc_channel,
+                   const std::array<double, 64>& tot_channel, double& x_mm, double& y_mm) const;
 
 private:
   double pitch_mm_;

@@ -9,14 +9,14 @@
 #include <random>
 #include <sstream>
 
-bool NnReco::load(const std::string& path, double input_scale) {
+bool NnReco::load(const std::string& path, double adc_scale, double tot_scale) {
   ready_ = false;
   std::ifstream f(path);
   if (!f) return false;
   int in_dim = 0, hidden = 0, out_dim = 0;
   f >> in_dim >> hidden >> out_dim;
-  if (!f || in_dim != 64 || out_dim != 2 || hidden <= 0) return false;
-  w1_.assign(static_cast<size_t>(hidden) * 64, 0.0);
+  if (!f || (in_dim != 64 && in_dim != 128) || out_dim != 2 || hidden <= 0) return false;
+  w1_.assign(static_cast<size_t>(hidden) * in_dim, 0.0);
   b1_.assign(hidden, 0.0);
   w2_.assign(static_cast<size_t>(2) * hidden, 0.0);
   b2_.assign(2, 0.0);
@@ -25,13 +25,15 @@ bool NnReco::load(const std::string& path, double input_scale) {
   for (auto& v : w2_) f >> v;
   for (auto& v : b2_) f >> v;
   if (!f) return false;
+  in_dim_ = in_dim;
   hidden_ = hidden;
-  input_scale_ = input_scale > 0.0 ? input_scale : 1.0;
+  adc_scale_ = adc_scale > 0.0 ? adc_scale : 1.0;
+  tot_scale_ = tot_scale > 0.0 ? tot_scale : 1.0;
   ready_ = true;
   return true;
 }
 
-void NnReco::forward(const std::array<double, 64>& adc, double& x_mm, double& y_mm) const {
+void NnReco::forward(const std::array<double, 128>& in, double& x_mm, double& y_mm) const {
   if (!ready_) {
     x_mm = std::numeric_limits<double>::quiet_NaN();
     y_mm = std::numeric_limits<double>::quiet_NaN();
@@ -40,7 +42,10 @@ void NnReco::forward(const std::array<double, 64>& adc, double& x_mm, double& y_
   std::vector<double> h(hidden_, 0.0);
   for (int j = 0; j < hidden_; ++j) {
     double s = b1_[j];
-    for (int i = 0; i < 64; ++i) s += w1_[static_cast<size_t>(j) * 64 + i] * (adc[i] / input_scale_);
+    for (int i = 0; i < in_dim_; ++i) {
+      double scale = (i < 64) ? adc_scale_ : tot_scale_;
+      s += w1_[static_cast<size_t>(j) * in_dim_ + i] * (in[i] / scale);
+    }
     h[j] = s > 0.0 ? s : 0.0;
   }
   double ox = b2_[0], oy = b2_[1];
@@ -59,40 +64,39 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
     std::cerr << "nn-fit: cannot open " << data_path << "\n";
     return false;
   }
-  std::vector<std::array<double, 64>> X;
+  std::vector<std::vector<double>> X;
   std::vector<std::array<double, 2>> Y;
+  int in_dim = 0;
   std::string line;
   while (std::getline(in, line)) {
     if (line.empty() || line[0] == '#') continue;
     std::istringstream ss(line);
     std::array<double, 2> y{};
-    std::array<double, 64> x{};
     if (!(ss >> y[0] >> y[1])) continue;
-    bool ok = true;
-    for (int i = 0; i < 64; ++i) {
-      double v = 0.0;
-      if (!(ss >> v)) {
-        ok = false;
-        break;
-      }
-      x[i] = v / 8191.0;
-    }
-    if (!ok) continue;
-    X.push_back(x);
+    std::vector<double> x;
+    double v = 0.0;
+    while (ss >> v) x.push_back(v);
+    if (x.size() != 64 && x.size() != 128) continue;
+    if (in_dim == 0) in_dim = static_cast<int>(x.size());
+    if (static_cast<int>(x.size()) != in_dim) continue;
+    for (int i = 0; i < in_dim; ++i)
+      x[i] /= (i < 64) ? 8191.0 : 511.0;
+    X.push_back(std::move(x));
     Y.push_back(y);
   }
   const size_t n = X.size();
-  if (n < 1000) {
+  if (n < 1000 || in_dim == 0) {
     std::cerr << "nn-fit: too few training events: " << n << "\n";
     return false;
   }
-  std::cout << "nn-fit: " << n << " events, hidden=" << hidden << ", epochs=" << epochs << "\n";
+  std::cout << "nn-fit: " << n << " events, in_dim=" << in_dim << ", hidden=" << hidden
+            << ", epochs=" << epochs << "\n";
 
   std::mt19937_64 rng(seed);
   std::normal_distribution<double> gauss(0.0, 1.0);
-  std::vector<double> W1(static_cast<size_t>(hidden) * 64), b1(hidden, 0.0),
+  std::vector<double> W1(static_cast<size_t>(hidden) * in_dim), b1(hidden, 0.0),
       W2(static_cast<size_t>(2) * hidden), b2(2, 0.0);
-  for (auto& v : W1) v = gauss(rng) * std::sqrt(2.0 / 64.0);
+  for (auto& v : W1) v = gauss(rng) * std::sqrt(2.0 / in_dim);
   for (auto& v : W2) v = gauss(rng) * std::sqrt(2.0 / hidden);
 
   std::vector<size_t> idx(n);
@@ -118,7 +122,8 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
         const auto& y = Y[idx[b + s]];
         for (int j = 0; j < hidden; ++j) {
           double acc = b1[j];
-          for (int i = 0; i < 64; ++i) acc += W1[static_cast<size_t>(j) * 64 + i] * x[i];
+          for (int i = 0; i < in_dim; ++i)
+            acc += W1[static_cast<size_t>(j) * in_dim + i] * x[i];
           h[j] = acc > 0.0 ? acc : 0.0;
         }
         double ox = b2[0], oy = b2[1];
@@ -138,8 +143,8 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
         }
         for (int j = 0; j < hidden; ++j) {
           gb1[j] += gh[j];
-          for (int i = 0; i < 64; ++i)
-            gW1[static_cast<size_t>(j) * 64 + i] += gh[j] * x[i];
+          for (int i = 0; i < in_dim; ++i)
+            gW1[static_cast<size_t>(j) * in_dim + i] += gh[j] * x[i];
         }
       }
       ++step;
@@ -166,7 +171,7 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
         const auto& y = Y[idx[i]];
         for (int j = 0; j < hidden; ++j) {
           double acc = b1[j];
-          for (int k = 0; k < 64; ++k) acc += W1[static_cast<size_t>(j) * 64 + k] * x[k];
+          for (int k = 0; k < in_dim; ++k) acc += W1[static_cast<size_t>(j) * in_dim + k] * x[k];
           h[j] = acc > 0.0 ? acc : 0.0;
         }
         double ox = b2[0], oy = b2[1];
@@ -187,9 +192,10 @@ bool NnReco::train_mlp(const std::string& data_path, const std::string& out_path
     std::cerr << "nn-fit: cannot write " << out_path << "\n";
     return false;
   }
-  out << "64 " << hidden << " 2\n" << std::setprecision(8);
+  out << in_dim << " " << hidden << " 2\n" << std::setprecision(8);
   for (int j = 0; j < hidden; ++j) {
-    for (int i = 0; i < 64; ++i) out << W1[static_cast<size_t>(j) * 64 + i] << (i + 1 < 64 ? " " : "\n");
+    for (int i = 0; i < in_dim; ++i)
+      out << W1[static_cast<size_t>(j) * in_dim + i] << (i + 1 < in_dim ? " " : "\n");
   }
   for (int j = 0; j < hidden; ++j) out << b1[j] << (j + 1 < hidden ? " " : "\n");
   for (int o = 0; o < 2; ++o) {

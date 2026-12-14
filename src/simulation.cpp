@@ -76,6 +76,7 @@ SimResults Simulation::run(const std::function<void(long, double, double,
     std::array<double, 64> w_phe{};
     std::array<long, 64> adc_pix{};
     std::array<double, 64> w_adc_ch{};
+    std::array<double, 64> w_tot_ch{};
     for (int k = 0; k < 64; ++k) {
       if (n_pix[k] == 0) continue;
       int ch = sipm_.channel_of(k);
@@ -105,6 +106,7 @@ SimResults Simulation::run(const std::function<void(long, double, double,
       w_tot[k] = static_cast<double>(tot);
       adc_pix[k] = adc;
       w_adc_ch[ch] = static_cast<double>(adc);
+      w_tot_ch[ch] = static_cast<double>(tot);
     }
     if (!led && live_cb) live_cb(e, x, y, n_pix, adc_pix);
     if (!led) {
@@ -121,11 +123,14 @@ SimResults Simulation::run(const std::function<void(long, double, double,
         re.tot_x = rx;
         re.tot_y = ry;
       }
-      reco_.nn_position(w_adc_ch, re.nn_x, re.nn_y);
+      reco_.nn_position(w_adc_ch, w_tot_ch, re.nn_x, re.nn_y);
       res.reco.push_back(re);
       if (cfg_.nn.train) {
-        std::array<long, 64> a{};
-        for (int c = 0; c < 64; ++c) a[c] = static_cast<long>(w_adc_ch[c]);
+        std::array<long, 128> a{};
+        for (int c = 0; c < 64; ++c) {
+          a[c] = static_cast<long>(w_adc_ch[c]);
+          a[64 + c] = static_cast<long>(w_tot_ch[c]);
+        }
         res.nn_adc.push_back(a);
       }
     }
