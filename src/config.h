@@ -36,7 +36,9 @@ struct Config {
   } light;
 
   struct Optics {
-    double reflectivity = 0.97;
+    double reflectivity = 0.97;        // sets both side and back (kept for compatibility)
+    double side_reflectivity = 0.97;   // 4 side walls (x/y)
+    double back_reflectivity = 0.97;   // back face z=0 (opposite the SiPM)
     bool reflector_diffuse = true;
     double n_grease = 1.46;
     double n_sipm = 1.50;

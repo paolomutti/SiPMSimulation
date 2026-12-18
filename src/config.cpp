@@ -17,7 +17,13 @@ Config parse_args(int argc, char** argv) {
     else if (a == "--energy-eV") c.neu.energy_eV = std::stod(next("--energy-eV"));
     else if (a == "--pde") c.sipm.pde = std::stod(next("--pde"));
     else if (a == "--sipm-gain") c.sipm.gain = std::stod(next("--sipm-gain"));
-    else if (a == "--reflectivity") c.opt.reflectivity = std::stod(next("--reflectivity"));
+    else if (a == "--reflectivity") {
+      c.opt.reflectivity = std::stod(next("--reflectivity"));
+      c.opt.side_reflectivity = c.opt.reflectivity;
+      c.opt.back_reflectivity = c.opt.reflectivity;
+    }
+    else if (a == "--reflectivity-side") c.opt.side_reflectivity = std::stod(next("--reflectivity-side"));
+    else if (a == "--reflectivity-back") c.opt.back_reflectivity = std::stod(next("--reflectivity-back"));
     else if (a == "--light-yield") c.light.yield_ph_per_MeV = std::stod(next("--light-yield"));
     else if (a == "--quench") c.light.quench_factor = std::stod(next("--quench"));
     else if (a == "--attenuation-mm") c.mat.attenuation_length_mm = std::stod(next("--attenuation-mm"));
@@ -104,7 +110,9 @@ void print_usage(std::ostream& os) {
         "  --energy-eV E         neutron energy in eV (default 0.0253, thermal)\n"
         "  --pde P               SiPM PDE at 395 nm (default 0.45)\n"
         "  --sipm-gain M         SiPM avalanche gain e/phe (default 2.5e6 at Vop=VBR+2.7 V)\n"
-        "  --reflectivity R      reflector reflectivity on 5 faces (default 0.97)\n"
+        "  --reflectivity R      reflector reflectivity on all 5 non-readout faces (default 0.97)\n"
+        "  --reflectivity-side R 4 side walls only (overrides --reflectivity for them)\n"
+        "  --reflectivity-back R back face z=0 only (opposite the SiPM)\n"
         "  --light-yield Y       electron-equivalent light yield ph/MeV (default 4000)\n"
         "  --quench Q            quenching factor for the capture products (default 0.31)\n"
         "  --attenuation-mm L    bulk optical attenuation length in mm (default 2000)\n"
@@ -165,7 +173,8 @@ void print_config(std::ostream& os, const Config& c) {
      << "light: " << c.light.yield_ph_per_MeV << " ph/MeV, quench=" << c.light.quench_factor
      << " -> " << c.light.yield_ph_per_MeV * c.light.quench_factor * c.reaction.q_value_MeV
      << " ph per capture\n"
-     << "optics: R=" << c.opt.reflectivity << (c.opt.reflector_diffuse ? " diffuse" : " specular")
+     << "optics: R_side=" << c.opt.side_reflectivity << " R_back=" << c.opt.back_reflectivity
+     << (c.opt.reflector_diffuse ? " diffuse" : " specular")
      << ", n_glass=" << c.mat.n_glass << ", n_grease=" << c.opt.n_grease
      << ", n_sipm=" << c.opt.n_sipm << ", attenuation=" << c.mat.attenuation_length_mm << " mm\n"
      << "optics map: " << c.opt.grid_x << "x" << c.opt.grid_y << "x" << c.opt.grid_z

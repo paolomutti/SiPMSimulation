@@ -91,7 +91,8 @@ bool transport_one_photon(const Config& cfg, Rng& rng, double x, double y, doubl
       }
       d.z = -d.z;
     } else {
-      if (rng.uniform() >= cfg.opt.reflectivity) return false;
+      const double r_face = (face == 5) ? cfg.opt.back_reflectivity : cfg.opt.side_reflectivity;
+      if (rng.uniform() >= r_face) return false;
       Vec3 n;
       switch (face) {
         case 0: n = {-1, 0, 0}; break;
