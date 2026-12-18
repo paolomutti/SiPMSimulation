@@ -20,7 +20,7 @@ if (!exists("LIVETERM")) {
 print "live plot terminal: ", LIVETERM
 eval "set terminal ".LIVETERM." size 850,750 enhanced font 'Arial,12' title 'detector_sim live'"
 if (LIVETERM eq "pngcairo") set output 'live/live.png'
-set palette rgbformulae 33,13,10
+set palette defined (0 'white', 0.2 'blue', 1 'red')  # zero = white, rest kept blue->red
 set cblabel 'photons per pixel'
 set xlabel 'x [mm]'
 set ylabel 'y [mm]'

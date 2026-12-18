@@ -3,7 +3,7 @@ reset
 # each cell is labeled with its A5202 channel number (panel_map_labels.dat)
 set terminal pngcairo size 850,750 enhanced font 'Arial,12'
 set output 'data/plots/pixel_adc_map.png'
-set palette rgbformulae 33,13,10
+set palette defined (0 'white', 0.2 'blue', 1 'red')  # zero = white, rest kept blue->red
 set cblabel 'mean ADC counts per physical pixel'
 set xlabel 'pixel column (x)'
 set ylabel 'pixel row (y)'
