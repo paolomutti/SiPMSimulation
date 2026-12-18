@@ -1,5 +1,7 @@
 #include "simulation.h"
 
+#include "gamma.h"
+
 #include <iostream>
 
 #include "neutron.h"
@@ -28,6 +30,8 @@ SimResults Simulation::run(const std::function<void(long, double, double,
   res.depth_hist.assign(depth_bins, 0);
   int tot_bins = 1 << cfg_.fers.tot_bits;
   for (auto& h : res.pixel_tot_hist) h.assign(tot_bins, 0);
+  res.gamma_dep_hist.assign(200, 0);  // 0.05 MeV bins to 10 MeV
+  GammaSource gammas(cfg_, rng_);
 
   for (long e = 0; e < cfg_.run.events; ++e) {
     double x = 0.0, y = 0.0, z = 0.0;
@@ -64,6 +68,38 @@ SimResults Simulation::run(const std::function<void(long, double, double,
         if (s <= 0.0 || remaining <= 0) continue;
         long nk = rng_.binomial(remaining, cell.pix_prob[k] / s);
         n_pix[k] = nk;
+        remaining -= nk;
+      }
+    }
+
+    for (long g = 0; g < cfg_.gamma.per_event; ++g) {
+      GammaHit gh = gammas.next();
+      ++res.gamma_n;
+      int bin = static_cast<int>(gh.dep_eV / 1e6 / 0.05);
+      if (bin >= 0 && bin < 200) ++res.gamma_dep_hist[bin];
+      if (gh.channel == -2) {
+        ++res.gamma_escaped;
+        continue;
+      }
+      if (gh.channel == -1) {
+        ++res.gamma_direct;
+        int p = sipm_.pixel_of(gh.x_mm, gh.y_mm);
+        if (p < 0) continue;
+        long phe = std::lround(gh.dep_eV / 3.6 * cfg_.gamma.si_detect_eff);
+        if (phe > 0) n_pix[p] += phe;
+        continue;
+      }
+      ++res.gamma_gs20;
+      long n_ph = std::lround(gh.dep_eV / 1e6 * cfg_.gamma.gs20_light_per_MeV);
+      if (n_ph <= 0) continue;
+      const OpticsCell& cell = map_.cell_at(gh.x_mm, gh.y_mm, gh.z_mm);
+      long n_reach = rng_.binomial(n_ph, cell.ce);
+      long remaining = n_reach;
+      for (int k = 0; k < 65; ++k) {
+        double s = cell.suffix[k];
+        if (s <= 0.0 || remaining <= 0) continue;
+        long nk = rng_.binomial(remaining, cell.pix_prob[k] / s);
+        n_pix[k] += nk;
         remaining -= nk;
       }
     }

@@ -112,6 +112,8 @@ void write_run_info(const std::string& dir, const Config& cfg, const Gs20Materia
   f << "n_captured = " << res.n_captured << "\n";
   f << "n_transmitted = " << res.n_transmitted << "\n";
   f << "n_absorbed_by_collimator = " << res.n_absorbed << "\n";
+  f << "gamma: n=" << res.gamma_n << " direct_sipm=" << res.gamma_direct
+    << " in_gs20=" << res.gamma_gs20 << " escaped=" << res.gamma_escaped << "\n";
   f << "measured_capture_fraction = "
     << (res.n_events > 0 ? static_cast<double>(res.n_captured) / res.n_events : 0.0) << "\n";
   f << "mean_collection_efficiency = " << map.mean_ce() << "\n";
@@ -358,6 +360,13 @@ void write_live_frame(const std::string& dir, const Config& cfg, long event, dou
         << cfg.sipm.panel_map[j * 8 + i] << "\n";
     }
   }
+}
+
+void write_gamma_hist(const std::string& dir, const SimResults& res) {
+  std::ofstream f = open_file(dir, "gamma_dep_hist.dat");
+  f << "# deposited gamma energy: bin_center_MeV counts (0.05 MeV bins, direct SiPM + GS20)\n";
+  for (size_t i = 0; i < res.gamma_dep_hist.size(); ++i)
+    f << (i + 0.5) * 0.05 << " " << res.gamma_dep_hist[i] << "\n";
 }
 
 }  // namespace output

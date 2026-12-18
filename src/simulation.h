@@ -27,6 +27,11 @@ struct SimResults {
   std::array<double, 64> pixel_sum{};
   std::array<double, 64> pixel_adc_sum{};
   std::array<double, 64> pixel_tot_sum{};
+  long gamma_n = 0;
+  long gamma_direct = 0;
+  long gamma_gs20 = 0;
+  long gamma_escaped = 0;
+  std::vector<long> gamma_dep_hist;  // deposited energy, 0.05 MeV bins up to 10 MeV
   std::vector<std::array<double, 9>> events;
   std::vector<RecoEvent> reco;
   std::vector<std::array<long, 128>> nn_adc;  // [0..63] ADC, [64..127] ToT, per A5202 channel

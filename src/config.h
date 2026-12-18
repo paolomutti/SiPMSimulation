@@ -118,6 +118,16 @@ struct Config {
     int led_pixel = 36;
   } src;
 
+  struct Gamma {
+    long per_event = 0;           // number of gammas per neutron event (0 = off)
+    double e_min_eV = 100.0;     // soft X-ray edge
+    double e_max_eV = 10e6;       // 10 MeV
+    double spectral_index = 1.0; // dN/dE ~ E^-index (low prob at high E)
+    double si_thickness_um = 300.0;
+    double si_detect_eff = 0.6;    // e-h pair -> avalanche probability in Si (fill factor)
+    double gs20_light_per_MeV = 4000.0;
+  } gamma;
+
   struct Run {
     long events = 100000;
     uint64_t seed = 42;

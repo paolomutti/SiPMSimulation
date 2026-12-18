@@ -7,6 +7,7 @@
 #include <fstream>
 
 #include "constants.h"
+#include "gamma.h"
 #include "neutron.h"
 #include "nn.h"
 #include "optics.h"
@@ -283,6 +284,33 @@ int run_selftest(const Config& cfg, const Gs20Material& mat, const FersA5202& fe
     check(all_in && n_through > 0, "absorber: all transmitted neutrons are inside the hole");
     check(std::fabs(static_cast<double>(n_through) / NT - frac) < 0.02,
           "absorber: transmitted fraction ~ hole area / face area");
+  }
+
+  {
+    check(std::fabs(kn_total_barns(1.0) - 0.211) < 0.02, "Klein-Nishina total at 1 MeV ~ 0.21 barn/e");
+    check(mu_glass_cm2g(10e3) > mu_glass_cm2g(1e6) && mu_si_cm2g(10e3) > mu_si_cm2g(1e6),
+          "attenuation decreases with energy (photoelectric dominates soft X-rays)");
+    check(mu_glass_cm2g(10e6) > kn_total_barns(10.0) * 0.6022 * 0.5,
+          "pair production adds above the Compton floor at 10 MeV");
+    Config cg = cfg;
+    cg.gamma.per_event = 1;
+    cg.gamma.e_min_eV = 1e3;
+    cg.gamma.e_max_eV = 1e6;
+    cg.gamma.spectral_index = 2.0;
+    GammaSource gs(cg, rng);
+    double s1 = 0.0;
+    const long NG = 20000;
+    for (long i = 0; i < NG; ++i) s1 += gs.sample_energy_eV();
+    double mean_an = 1e3 * 1e6 * std::log(1e6 / 1e3) / (1e6 - 1e3);  // index-2 power-law mean
+    check(std::fabs(s1 / NG - mean_an) / mean_an < 0.05, "gamma power-law spectrum mean matches E^-2");
+    long nd = 0, ng = 0, ne = 0;
+    for (long i = 0; i < NG; ++i) {
+      GammaHit h = gs.next();
+      if (h.channel == -1) ++nd;
+      else if (h.channel == 0) ++ng;
+      else ++ne;
+    }
+    check(nd + ng + ne == NG && nd > 0 && ng > 0, "gamma hits split into direct SiPM / GS20 / escaped");
   }
 
   return fails == 0 ? 0 : 1;

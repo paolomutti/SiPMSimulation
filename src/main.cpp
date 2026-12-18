@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
   output::write_pixel_adc_hist(cfg.run.outdir, res);
   output::write_pixel_tot_hist(cfg.run.outdir, res);
   output::write_ce_profiles(cfg.run.outdir, map);
+  output::write_gamma_hist(cfg.run.outdir, res);
   output::write_reco_events(cfg.run.outdir, res);
   output::write_reco_diff(cfg.run.outdir, cfg, res);
   if (cfg.nn.train) output::write_nn_train(cfg.run.outdir, cfg, res);
@@ -135,6 +136,9 @@ int main(int argc, char** argv) {
   for (size_t i = 0; i < res.total_adc_hist.size(); ++i) {
     adc_sum += static_cast<double>(i) * res.total_adc_hist[i];
   }
+  if (res.gamma_n > 0)
+    std::cout << "gammas: " << res.gamma_n << " total, direct SiPM " << res.gamma_direct
+              << ", in GS20 " << res.gamma_gs20 << ", escaped " << res.gamma_escaped << "\n";
   std::cout << "\ncaptured " << res.n_captured << " / " << res.n_events
             << " neutrons (transmitted " << res.n_transmitted
             << ", absorbed by collimator " << res.n_absorbed << ")\n";

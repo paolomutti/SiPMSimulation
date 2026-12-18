@@ -40,6 +40,13 @@ Config parse_args(int argc, char** argv) {
     else if (a == "--tot-bits") c.fers.tot_bits = std::stoi(next("--tot-bits"));
     else if (a == "--map-in") c.opt.map_in = next("--map-in");
     else if (a == "--map-out") c.opt.map_out = next("--map-out");
+    else if (a == "--gammas") c.gamma.per_event = std::stol(next("--gammas"));
+    else if (a == "--gamma-e-min-eV") c.gamma.e_min_eV = std::stod(next("--gamma-e-min-eV"));
+    else if (a == "--gamma-e-max-eV") c.gamma.e_max_eV = std::stod(next("--gamma-e-max-eV"));
+    else if (a == "--gamma-index") c.gamma.spectral_index = std::stod(next("--gamma-index"));
+    else if (a == "--gamma-si-um") c.gamma.si_thickness_um = std::stod(next("--gamma-si-um"));
+    else if (a == "--gamma-si-eff") c.gamma.si_detect_eff = std::stod(next("--gamma-si-eff"));
+    else if (a == "--gamma-light") c.gamma.gs20_light_per_MeV = std::stod(next("--gamma-light"));
     else if (a == "--absorber") c.absorber.enabled = true;
     else if (a == "--hole-mm") c.absorber.hole_diameter_mm = std::stod(next("--hole-mm"));
     else if (a == "--hole-x") c.absorber.hole_x_mm = std::stod(next("--hole-x"));
@@ -116,6 +123,13 @@ void print_usage(std::ostream& os) {
         "  --mode neutron|led    source mode (default neutron)\n"
         "  --map-out FILE        dump the optics map to FILE after building\n"
         "  --map-in FILE         load the optics map from FILE instead of MC-building it\n"
+        "  --gammas N            N gammas per neutron event (gamma background, default 0)\n"
+        "  --gamma-e-min-eV E    gamma spectrum low edge in eV (default 100, soft X-ray)\n"
+        "  --gamma-e-max-eV E    gamma spectrum high edge in eV (default 10 MeV)\n"
+        "  --gamma-index S       spectral index, dN/dE ~ E^-S (default 1; low prob at high E)\n"
+        "  --gamma-si-um T       SiPM Si thickness in um for direct detection (default 300)\n"
+        "  --gamma-si-eff F      direct-detection efficiency per e-h pair (default 0.6)\n"
+        "  --gamma-light L       GS20 light yield in photons/MeV for gammas (default 4000)\n"
         "  --absorber            neutron absorber plate in front of the detector, with one hole\n"
         "  --hole-mm D           hole diameter in mm (default 0.1)\n"
         "  --hole-x X            hole center x in mm (default 0)\n"
@@ -166,6 +180,10 @@ void print_config(std::ostream& os, const Config& c) {
      << "fers timing: threshold=" << c.fers.threshold_adc << " ADC (ZS " << (c.fers.zero_suppress ? "on" : "off") << "), fast shaper "
      << c.fers.fast_shaper_ns << " ns, ToT LSB=" << c.fers.tot_lsb_ns << " ns, "
      << c.fers.tot_bits << " bit (max " << ((1 << c.fers.tot_bits) - 1) << " LSB)\n"
+     << "gamma: per_event=" << c.gamma.per_event << ", E in [" << c.gamma.e_min_eV << ", "
+     << c.gamma.e_max_eV << "] eV, index=" << c.gamma.spectral_index
+     << ", Si " << c.gamma.si_thickness_um << " um (eff " << c.gamma.si_detect_eff << ")"
+     << ", GS20 light " << c.gamma.gs20_light_per_MeV << " ph/MeV\n"
      << "absorber: " << (c.absorber.enabled ? "ON" : "off")
      << (c.absorber.enabled
              ? ", hole d=" + std::to_string(c.absorber.hole_diameter_mm) + " mm at (" +
